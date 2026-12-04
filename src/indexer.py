@@ -1,141 +1,130 @@
+
+import argparse
+import ast
 import json
 import re
-import ast
 from pathlib import Path
 
+from tqdm import tqdm
 
-def chunk_text(text, size=2000):
+
+def chunk_text(text: str, size: int = 2000) -> list[str]:
+    """Split text into fixed-size chunks."""
+    return [text[i:i + size] for i in range(0, len(text), size)]
+
+
+def pack_sections(
+    lines: list[str], starts: list[int], size: int
+) -> list[str]:
+    """Merge and split sections without exceeding the chunk size."""
+    boundaries = sorted({0, len(lines), *starts})
     chunks = []
+    current = ""
 
-    for i in range(0, len(text), size):
-        chunks.append(text[i:i + size])
+    for start, end in zip(boundaries, boundaries[1:]):
+        section = "".join(lines[start:end])
+
+        if current and len(current) + len(section) > size:
+            chunks.append(current)
+            current = ""
+
+        if len(section) > size:
+            chunks.extend(chunk_text(section, size))
+        else:
+            current += section
+
+    if current:
+        chunks.append(current)
 
     return chunks
 
 
-def chunk_python(text, size=2000):
+def chunk_python(text: str, size: int = 2000) -> list[str]:
+    """Split Python code using function and class boundaries."""
     try:
         tree = ast.parse(text)
     except SyntaxError:
         return chunk_text(text, size)
 
     lines = text.splitlines(keepends=True)
-    starts = [0, len(lines)]
+    starts = []
 
     for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            first_line = node.decorator_list[0].lineno if node.decorator_list else node.lineno
-            starts.append(first_line - 1)
+        if isinstance(node, (
+            ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef
+        )):
+            first = node.decorator_list[0] if node.decorator_list else node
+            starts.append(first.lineno - 1)
 
-    starts = sorted(set(starts))
-    chunks = []
-    current = ""
+    return pack_sections(lines, starts, size)
 
-    for start, end in zip(starts, starts[1:]):
-        section = "".join(lines[start:end])
 
-        if len(section) > size:
-            if current:
-                chunks.append(current)
-                current = ""
-            chunks.extend(chunk_text(section, size))
+def chunk_markdown(text: str, size: int = 2000) -> list[str]:
+    """Split Markdown using heading boundaries."""
+    lines = text.splitlines(keepends=True)
 
-        elif len(current) + len(section) <= size:
-            current += section
+    starts = [
+        i for i, line in enumerate(lines)
+        if re.match(r"^ {0,3}#{1,6}(?:[ \t]|$)", line)
+    ]
 
+    return pack_sections(lines, starts, size)
+
+
+def main() -> None:
+    """Read the corpus, create chunks and save the JSON index."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--max_chunk_size", type=int, default=2000)
+    args = parser.parse_args()
+
+    if not 1 <= args.max_chunk_size <= 2000:
+        parser.error("max_chunk_size must be between 1 and 2000")
+
+    root = Path("data/raw/vllm-0.10.1")
+
+    if not root.is_dir():
+        raise SystemExit("vLLM folder not found")
+
+    indexed_chunks = []
+
+    for path in tqdm(sorted(root.rglob("*")), desc="Indexing"):
+        if not path.is_file() or path.suffix not in (".py", ".md"):
+            continue
+
+        content = path.read_text(encoding="utf-8", errors="replace")
+
+        if path.suffix == ".py":
+            chunks = chunk_python(content, args.max_chunk_size)
         else:
-            chunks.append(current)
-            current = section
+            chunks = chunk_markdown(content, args.max_chunk_size)
 
-    if current:
-        chunks.append(current)
+        if "".join(chunks) != content:
+            raise ValueError(f"Invalid chunk positions: {path}")
 
-    return chunks
+        start = 0
 
+        for chunk in chunks:
+            end = start + len(chunk)
 
-def chunk_markdown(text, size=2000):
-    sections = []
-    current = ""
+            indexed_chunks.append({
+                "file_path": path.as_posix(),
+                "first_character_index": start,
+                "last_character_index": end,
+                "text": chunk,
+            })
 
-    for line in text.splitlines(keepends=True):
-        if re.match(r"^ {0,3}#{1,6}(?:[ \t]|$)", line) and current:
-            sections.append(current)
-            current = ""
+            start = end
 
-        current += line
-
-    if current:
-        sections.append(current)
-
-    chunks = []
-    current = ""
-
-    for section in sections:
-        if len(section) > size:
-            if current:
-                chunks.append(current)
-                current = ""
-
-            chunks.extend(chunk_text(section, size))
-
-        elif len(current) + len(section) <= size:
-            current += section
-
-        else:
-            chunks.append(current)
-            current = section
-
-    if current:
-        chunks.append(current)
-
-    return chunks
-
-root = Path("data/raw/vllm-0.10.1")
-
-if not root.is_dir():
-    raise SystemExit("vLLM folder not found")
-
-indexed_chunks = []
-
-for path in sorted(root.rglob("*")):
-    if not path.is_file() or path.suffix not in (".py", ".md"):
-        continue
-
-    content = path.read_text(
+    output = Path("data/processed/chunks.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(
+        json.dumps(indexed_chunks, ensure_ascii=False),
         encoding="utf-8",
-        errors="replace"
     )
 
-    if path.suffix == ".py":
-        chunks = chunk_python(content)
-    else:
-        chunks = chunk_markdown(content)
+    print("Total chunks:", len(indexed_chunks))
+    print("Saved to:", output)
 
-    start = 0
 
-    for chunk in chunks:
-        end = start + len(chunk)
-
-        if content[start:end] != chunk:
-            raise ValueError(f"Invalid chunk position: {path}")
-
-        indexed_chunks.append({
-            "file_path": path.as_posix(),
-            "first_character_index": start,
-            "last_character_index": end,
-            "text": chunk
-        })
-
-        start = end
-
-    if start != len(content):
-        raise ValueError(f"Missing characters: {path}")
-
-output = Path("data/processed/chunks.json")
-output.parent.mkdir(parents=True, exist_ok=True)
-
-with output.open("w", encoding="utf-8") as file:
-    json.dump(indexed_chunks, file, ensure_ascii=False)
-
-print("Total chunks:", len(indexed_chunks))
-print("Saved to:", output)
+if __name__ == "__main__":
+    main()

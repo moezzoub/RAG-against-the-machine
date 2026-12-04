@@ -1,0 +1,4 @@
+{
+    "python-envs.defaultEnvManager": "ms-python.python:system",
+    "cmake.sourceDirectory": "/wsl.localhost/Ubuntu/home/moezzoub/RAG-against-the-machine/data/raw/vllm-0.10.1"
+}

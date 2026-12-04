@@ -1,0 +1,17 @@
+[project]
+name = "rag-against-the-machine"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "fire>=0.7.1",
+    "ollama>=0.6.3",
+    "pydantic>=2.14.4",
+    "rank-bm25>=0.2.2",
+    "tqdm>=4.70.1",
+]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.5.0",
+    "mypy>=2.4.1",
+]

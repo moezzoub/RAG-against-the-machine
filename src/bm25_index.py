@@ -7,19 +7,22 @@ from pathlib import Path
 from rank_bm25 import BM25Okapi
 
 
-chunks_path = Path("data/processed/chunks.json")
+def tokenize(text: str) -> list[str]:
+    """Convert text into lowercase tokens."""
+    return re.findall(r"[a-z0-9]+", text.lower())
 
-with chunks_path.open("r", encoding="utf-8") as file:
-    chunks = json.load(file)
+
+chunks_path = Path("data/processed/chunks.json")
+chunks = json.loads(chunks_path.read_text(encoding="utf-8"))
 
 if not chunks:
     raise SystemExit("No chunks found")
 
-tokenized_chunks = []
-
-for chunk in chunks:
-    tokens = re.findall(r"[a-z0-9]+", chunk["text"].lower())
-    tokenized_chunks.append(tokens)
+tokenized_chunks = [
+    tokenize(chunk["text"])
+    + tokenize(Path(chunk["file_path"]).stem)
+    for chunk in chunks
+]
 
 bm25 = BM25Okapi(tokenized_chunks)
 

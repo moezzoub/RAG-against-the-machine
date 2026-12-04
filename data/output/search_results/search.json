@@ -1,0 +1,36 @@
+{
+  "search_results": [
+    {
+      "question_id": "q1",
+      "question": "5*4",
+      "retrieved_sources": [
+        {
+          "file_path": "data/raw/vllm-0.10.1/vllm-0.10.1/tests/distributed/test_pipeline_partition.py",
+          "first_character_index": 0,
+          "last_character_index": 1590
+        },
+        {
+          "file_path": "data/raw/vllm-0.10.1/vllm-0.10.1/benchmarks/kernels/deepgemm/README.md",
+          "first_character_index": 2498,
+          "last_character_index": 4498
+        },
+        {
+          "file_path": "data/raw/vllm-0.10.1/vllm-0.10.1/vllm/compilation/fusion.py",
+          "first_character_index": 8704,
+          "last_character_index": 9053
+        },
+        {
+          "file_path": "data/raw/vllm-0.10.1/vllm-0.10.1/docs/models/supported_models.md",
+          "first_character_index": 14368,
+          "last_character_index": 16368
+        },
+        {
+          "file_path": "data/raw/vllm-0.10.1/vllm-0.10.1/tests/utils_/test_utils.py",
+          "first_character_index": 20509,
+          "last_character_index": 21356
+        }
+      ]
+    }
+  ],
+  "k": 5
+}
