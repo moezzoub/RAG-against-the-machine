@@ -11,12 +11,12 @@ from .dataset_search import search_dataset
 from .dataset_answer import answer_dataset
 from .evaluator import evaluate
 
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def index(max_chunk_size: int = 2000):
-    if not isinstance(max_chunk_size, int):
+def index(max_chunk_size: int = 2000) -> None:
+    """Create document chunks and build the BM25 index."""
+    if type(max_chunk_size) is not int:
         print("max_chunk_size must be an integer.")
         return
 
@@ -26,31 +26,24 @@ def index(max_chunk_size: int = 2000):
 
     try:
         print("Step 1: Creating chunks...", flush=True)
-
         subprocess.run(
             [
-                sys.executable,
-                "src/indexer.py",
-                "--max_chunk_size",
-                str(max_chunk_size),
+                sys.executable, "src/indexer.py",
+                "--max_chunk_size", str(max_chunk_size),
             ],
             cwd=BASE_DIR,
             check=True,
         )
 
         print("Step 2: Building BM25 index...", flush=True)
-
         subprocess.run(
-            [
-                sys.executable,
-                "src/bm25_index.py",
-            ],
+            [sys.executable, "src/bm25_index.py"],
             cwd=BASE_DIR,
             check=True,
         )
 
-    except subprocess.CalledProcessError:
-        print("Indexing failed.")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print("Indexing failed:", error)
         return
 
     print("Indexing complete!")
